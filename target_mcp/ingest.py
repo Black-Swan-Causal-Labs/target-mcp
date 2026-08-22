@@ -367,7 +367,8 @@ def _assert_plausible(text: str, n_pages: int | None, source: str) -> None:
         )
 
 
-def parse_pdf(path: str | Path, manuscript_id: str | None = None) -> SectionMap:
+def parse_pdf(path: str | Path, manuscript_id: str | None = None,
+              section_hints: dict[str, int] | None = None) -> SectionMap:
     path = Path(path)
     pages, engine = _extract_pdf(path)
     full_text = _normalize("\n".join(pages))
@@ -378,11 +379,14 @@ def parse_pdf(path: str | Path, manuscript_id: str | None = None) -> SectionMap:
         manuscript_id=manuscript_id or path.stem,
         n_pages=len(pages),
         extractor_version=_extractor_stamp(engine),
+        section_hints=section_hints,
     )
 
 
-def parse_text(text: str, source: str = "<text>", manuscript_id: str = "manuscript") -> SectionMap:
-    return _build_map(_normalize(text), source=source, manuscript_id=manuscript_id, n_pages=None)
+def parse_text(text: str, source: str = "<text>", manuscript_id: str = "manuscript",
+               section_hints: dict[str, int] | None = None) -> SectionMap:
+    return _build_map(_normalize(text), source=source, manuscript_id=manuscript_id,
+                      n_pages=None, section_hints=section_hints)
 
 
 def extract_file(path: str | Path) -> tuple[str, int | None]:
@@ -421,7 +425,8 @@ def _looks_like_path(s: str) -> bool:
     return s.lower().endswith(_DOC_EXTENSIONS) or "/" in s or "\\" in s
 
 
-def parse_document(path_or_text: str, manuscript_id: str | None = None) -> SectionMap:
+def parse_document(path_or_text: str, manuscript_id: str | None = None,
+                   section_hints: dict[str, int] | None = None) -> SectionMap:
     """Dispatch: an existing file path -> parse the file; raw text -> parse_text.
 
     A string that *looks like* a file path (single line, a document extension or
@@ -437,9 +442,10 @@ def parse_document(path_or_text: str, manuscript_id: str | None = None) -> Secti
         is_file = False
     if is_file:
         if p.suffix.lower() == ".pdf":
-            return parse_pdf(p, manuscript_id)
+            return parse_pdf(p, manuscript_id, section_hints=section_hints)
         return parse_text(p.read_text(encoding="utf-8", errors="replace"),
-                          source=str(p), manuscript_id=manuscript_id or p.stem)
+                          source=str(p), manuscript_id=manuscript_id or p.stem,
+                          section_hints=section_hints)
     if _looks_like_path(s):
         import os
         raise FileNotFoundError(
@@ -447,11 +453,54 @@ def parse_document(path_or_text: str, manuscript_id: str | None = None) -> Secti
             f"(server working directory: {os.getcwd()!r}). Pass an ABSOLUTE path, "
             "or pass the manuscript text itself instead of a path."
         )
-    return parse_text(path_or_text, manuscript_id=manuscript_id or "manuscript")
+    return parse_text(path_or_text, manuscript_id=manuscript_id or "manuscript",
+                      section_hints=section_hints)
+
+
+def _apply_section_hints(sections: list[Section], hints: dict[str, int],
+                         text_len: int) -> list[Section]:
+    """Split a section at an operator-supplied offset.
+
+    An escape hatch for boundaries no structural rule can find — e.g. a journal
+    that prints a lay-summary box between the abstract and an unheaded
+    introduction, where the box is prose indistinguishable from introduction
+    prose. A human reads the paper, finds the offset, and states it.
+
+    This does NOT touch the text: `text_sha256` is unchanged, so a hinted parse
+    and an unhinted one are the same document. The hinted section carries an
+    empty heading, exactly like an auto-detected unheaded one — the paper prints
+    no heading and the map must not claim otherwise. Raises on any hint it
+    cannot apply, rather than silently ignoring it.
+    """
+    for name, offset in hints.items():
+        if name not in CANONICAL_SECTIONS:
+            raise ValueError(
+                f"Unknown section {name!r}; expected one of {CANONICAL_SECTIONS}")
+        if not 0 <= offset < text_len:
+            raise ValueError(
+                f"Hint for {name!r} at offset {offset} is outside the text "
+                f"(0..{text_len})")
+        if any(sec.name == name for sec in sections):
+            raise ValueError(
+                f"Section {name!r} was already detected; hints only add a "
+                f"section the detector could not find")
+        host = next((i for i, sec in enumerate(sections)
+                     if sec.start <= offset < sec.end), None)
+        if host is None:
+            raise ValueError(f"Hint for {name!r} at offset {offset} falls in no section")
+        sec = sections[host]
+        if offset == sec.start:
+            raise ValueError(
+                f"Hint for {name!r} at offset {offset} is the start of the "
+                f"{sec.name!r} section; it would leave an empty section")
+        sections[host] = Section(sec.name, sec.heading, sec.start, offset)
+        sections.insert(host + 1, Section(name, "", offset, sec.end))
+    return sections
 
 
 def _build_map(full_text: str, source: str, manuscript_id: str, n_pages: int | None,
-               extractor_version: str = EXTRACTOR_VERSION) -> SectionMap:
+               extractor_version: str = EXTRACTOR_VERSION,
+               section_hints: dict[str, int] | None = None) -> SectionMap:
     warnings: list[str] = []
     boundaries: list[tuple[int, str, str]] = []  # (offset, canonical, heading text)
 
@@ -513,6 +562,9 @@ def _build_map(full_text: str, source: str, manuscript_id: str, n_pages: int | N
                 sections[i] = Section("abstract", sec.heading, sec.start, cut)
                 sections.insert(i + 1, Section("introduction", "", cut, sec.end))
             break
+
+    if section_hints:
+        sections = _apply_section_hints(sections, section_hints, len(full_text))
 
     # A long abstract with no introduction anywhere is the signature of an
     # unheaded introduction that _split_unheaded_introduction could not place

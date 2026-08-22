@@ -7,6 +7,38 @@ Format: **what** — why — status.
 
 ---
 
+## 2026-08-22 · An operator-supplied section boundary, for the case no rule can reach
+PMID 41834103 (*Br J Dermatol*, OUP) prints no "Introduction" heading AND
+interposes a **"Lay summary"** box between the abstract and the unheaded
+introduction. The abstract section ran 6,564 chars and ended on introduction
+prose.
+- **Why the automatic split could not do it:** the lay summary is ordinary
+  prose. Structurally it is indistinguishable from introduction prose — only
+  register and citation superscripts separate them, which are semantic cues.
+  Tested: adding "lay summary" to the front-matter markers cuts INSIDE the box
+  at offset 4762 and labels the box as the introduction, which is worse than not
+  splitting at all. `_split_unheaded_introduction` correctly declined.
+- **First fix — say so.** A long abstract (>4,000 chars) with no introduction
+  anywhere now warns: "may have swallowed an unheaded introduction — check the
+  boundary before scoring". Verified it fires on 41834103 and on none of the 12
+  completed-paper inputs or the other 4 queued PDFs.
+- **Second fix — `section_hints`.** `parse_manuscript(section_hints={'introduction':
+  6543})` splits whichever section contains that offset. A human reads the paper,
+  finds the boundary, and states it; the machine stops guessing.
+- **Why this is not a back door:** a hint NEVER edits the text, so `text_sha256`
+  is unchanged and a hinted parse is the same document — asserted by test. The
+  hinted section carries an empty heading, like any unheaded section, so the
+  Location column cannot claim a heading the paper does not print. Hints raise
+  rather than pass silently on an unknown section name, an out-of-range offset,
+  an offset in no section, or a section the detector ALREADY found — that last
+  guard is what stops a hint from quietly overriding real detection.
+- **Harness:** `bin/scaffold.py --hint introduction=6543`, and the same flag on
+  `bin/finalize.py`, which re-parses at submit time — a mismatch between the two
+  would render a Location column that does not correspond to what was scored.
+- Status: done, 57 tests (4 new). Unreleased; rides with the other ingest fixes.
+
+---
+
 ## 2026-08-22 · A heading whose leading capital was stranded by PDF glyph positioning
 Parsing PMID 42061686 (*J Infect*, Elsevier) warned `Sections not detected:
 ['results']`, with `methods` spanning 18,741 chars — it had swallowed Results.

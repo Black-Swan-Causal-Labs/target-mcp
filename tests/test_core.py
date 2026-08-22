@@ -688,3 +688,33 @@ def test_long_abstract_without_introduction_warns():
 def test_normal_abstract_does_not_warn():
     sm = parse_text(FAKE_PAPER, manuscript_id="normal")
     assert not any("swallowed" in w for w in sm.warnings)
+
+
+def test_section_hint_adds_a_section_without_touching_the_text():
+    body = ("Abstract\n" + "This is abstract prose about the study. " * 60 + "\n"
+            + "Lay summary\n" + "Plain language text for patients. " * 60 + "\n"
+            + "Methods\nWe emulated a target trial.\nResults\nNumbers.\n"
+              "Discussion\nInterpretation.\n")
+    plain = parse_text(body, manuscript_id="hint-a")
+    offset = plain.full_text.index("Plain language text")
+    hinted = parse_text(body, manuscript_id="hint-a", section_hints={"introduction": offset})
+
+    assert hinted.text_sha256 == plain.text_sha256, "a hint must not alter the document"
+    intro = next(s for s in hinted.sections if s.name == "introduction")
+    assert intro.start == offset
+    assert intro.heading == "", "the paper prints no heading; the map must not claim one"
+    # the host section is truncated, not duplicated
+    abstract = next(s for s in hinted.sections if s.name == "abstract")
+    assert abstract.end == offset
+    assert not any("swallowed an unheaded introduction" in w for w in hinted.warnings)
+
+
+def test_bad_section_hints_raise_rather_than_pass_silently():
+    sm_text = FAKE_PAPER
+    with pytest.raises(ValueError, match="Unknown section"):
+        parse_text(sm_text, section_hints={"prologue": 10})
+    with pytest.raises(ValueError, match="outside the text"):
+        parse_text(sm_text, section_hints={"introduction": 10**9})
+    with pytest.raises(ValueError, match="already detected"):
+        # FAKE_PAPER has a real Introduction heading
+        parse_text(sm_text, section_hints={"introduction": 50})

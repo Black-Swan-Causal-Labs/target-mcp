@@ -231,6 +231,7 @@ def parse_manuscript(
     supplements: list[str] | None = None,
     supplement_status: str = "",
     citation: str = "",
+    section_hints: dict[str, int] | None = None,
 ) -> SectionMapSummary:
     """PRIMARY entry point: parse a manuscript into a SectionMap with
     character-offset, source-tagged section spans.
@@ -257,10 +258,21 @@ def parse_manuscript(
     back not_reported when the content was merely in an un-ingested appendix.
     When supplements are provided, supplement_status defaults to 'user_provided'.
     Pass supplement_status='none_exists' to assert the article has no supplement.
+    `section_hints` is a LAST RESORT for a section the detector cannot find:
+    {'introduction': 6543} splits whatever section contains that character
+    offset. Some journals print no heading for a section (an introduction that
+    simply follows the abstract) and interpose prose — a lay-summary box — that
+    no structural rule can tell apart from the section itself; check the
+    warnings for 'may have swallowed an unheaded introduction'. A hint never
+    edits the text, so `text_sha256` is unchanged and a hinted parse is the same
+    document; the hinted section carries an empty heading because the paper
+    prints none. Only supply an offset you established by READING the paper, and
+    expect an error rather than silence if the hint cannot be applied.
+
     Returns source-tagged section boundaries, protocol-table and flow-diagram
     detection over the combined text, supplement_status, and the text hash used
     to key later calls."""
-    main = parse_document(document, manuscript_id or None)
+    main = parse_document(document, manuscript_id or None, section_hints=section_hints)
     if supplements:
         docs = []
         for path in supplements:
