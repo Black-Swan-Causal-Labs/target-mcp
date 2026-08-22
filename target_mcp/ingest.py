@@ -78,6 +78,8 @@ _ABSTRACT_TERMINATORS = re.compile(
 # introduction, or too little kept to be a real abstract.
 _MIN_UNHEADED_INTRO = 800
 _MIN_ABSTRACT = 200
+# Longest a real abstract-only section plausibly runs before it is suspicious.
+_LONG_ABSTRACT = 4000
 
 # Front matter that can sit between the abstract and an unheaded introduction:
 # a wrapped licence line, the running masthead, and boxes some journals print
@@ -511,6 +513,22 @@ def _build_map(full_text: str, source: str, manuscript_id: str, n_pages: int | N
                 sections[i] = Section("abstract", sec.heading, sec.start, cut)
                 sections.insert(i + 1, Section("introduction", "", cut, sec.end))
             break
+
+    # A long abstract with no introduction anywhere is the signature of an
+    # unheaded introduction that _split_unheaded_introduction could not place
+    # confidently (e.g. a journal that prints a lay-summary box between the two,
+    # which is prose indistinguishable from introduction prose structurally).
+    # Say so rather than let the Location column quietly report introduction
+    # content as abstract.
+    by_name = {x.name: x for x in sections}
+    if "introduction" not in by_name and "abstract" in by_name:
+        abstract = by_name["abstract"]
+        if (abstract.end - abstract.start) > _LONG_ABSTRACT:
+            warnings.append(
+                f"No introduction detected and the abstract section is "
+                f"{abstract.end - abstract.start} chars; it may have swallowed an "
+                f"unheaded introduction — check the boundary before scoring"
+            )
 
     missing = [s for s in ("abstract", "methods", "results") if s not in {x.name for x in sections}]
     if missing:

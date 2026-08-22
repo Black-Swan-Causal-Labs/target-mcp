@@ -670,3 +670,21 @@ def test_lone_capital_is_not_a_dropcap_when_followed_by_a_capital():
             "Methods\nWe did things.\n")
     sm = parse_text(text, manuscript_id="not-a-dropcap")
     assert "introduction" not in [s.name for s in sm.sections]
+
+
+def test_long_abstract_without_introduction_warns():
+    # A lay-summary box between abstract and an unheaded introduction is prose,
+    # structurally indistinguishable from introduction prose, so the split
+    # declines. It must not do so silently.
+    body = ("Abstract\n" + "This is abstract prose about the study. " * 60 + "\n"
+            + "Lay summary\n" + "Plain language text for patients. " * 60 + "\n"
+            + "Methods\nWe emulated a target trial.\nResults\nNumbers.\n"
+              "Discussion\nInterpretation.\n")
+    sm = parse_text(body, manuscript_id="lay-summary")
+    assert "introduction" not in [s.name for s in sm.sections]
+    assert any("may have swallowed an unheaded introduction" in w for w in sm.warnings)
+
+
+def test_normal_abstract_does_not_warn():
+    sm = parse_text(FAKE_PAPER, manuscript_id="normal")
+    assert not any("swallowed" in w for w in sm.warnings)
