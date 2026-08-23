@@ -7,6 +7,43 @@ Format: **what** — why — status.
 
 ---
 
+## 2026-08-22 · `mcp[cli]>=1.0` was unbounded, and mcp 2.0 broke the published package
+Caught by installing the release candidate into a clean venv before uploading —
+not by any test, because the project's own `.venv` holds mcp 1.28.1 and the test
+suite therefore passes on a version no new user gets.
+- **The break.** `server.py` imports `from mcp.server.fastmcp import FastMCP` at
+  module scope. mcp 2.0 removed that module (its `mcp.server` now exposes
+  `mcpserver`, not `fastmcp`). With no upper bound, a fresh install resolves to
+  2.x and the package raises `ModuleNotFoundError` on import — every tool, not a
+  degraded subset.
+- **It is not hypothetical and not limited to the new release.** `pip install
+  target-mcp` from PyPI was verified BROKEN in a clean venv on 2026-08-22: it
+  installs the published 0.1.2, pulls mcp 2.0.0, and fails to import. The
+  launched package has been broken for new users since mcp 2.0 shipped. Existing
+  users with a pinned or older resolution are unaffected, which is exactly why
+  it went unnoticed.
+- **Fix:** `"mcp[cli]>=1.0,<2"`, with a comment at the constraint saying the
+  bound is load-bearing and may only be lifted alongside a port to the 2.x
+  server API. Pinning only the dependency that actually broke; blanket upper
+  bounds on the rest would trade this failure for dependency-resolution pain.
+- **Verified:** clean venv install of the 0.2.0 wheel resolves mcp 1.29.0,
+  imports, and — driven over stdio as a subprocess — initializes and lists all
+  11 tools. That end-to-end check, not a grep, is what makes the artifact
+  trustworthy.
+- **Deliberately NOT done:** porting to the mcp 2.x server API. That is a real
+  piece of work with its own risk, and it should not ride along with a release
+  whose job is to restore installability.
+- Status: **fixed in 0.2.0**, unreleased at time of writing. Publishing 0.2.0 is
+  what actually repairs `pip install target-mcp` for new users; until then PyPI's
+  latest remains the broken 0.1.2.
+
+**Lesson worth keeping:** a green test suite says the code works against the
+dependency versions already in the dev venv. It says nothing about what a user
+gets. Install the built artifact into a clean environment and run it before
+every upload.
+
+---
+
 ## 2026-08-22 · An operator-supplied section boundary, for the case no rule can reach
 PMID 41834103 (*Br J Dermatol*, OUP) prints no "Introduction" heading AND
 interposes a **"Lay summary"** box between the abstract and the unheaded
@@ -162,14 +199,33 @@ it had swallowed the entire Methods section.
   text. Flagging rather than deciding unilaterally.
 - Status: **shipped in 0.1.3** (2026-08-22). Committed as `4e10b21`, merged via
   PR #2. INGEST_VERSION deliberately left at 0.3.0 per the open question above.
-- **OPEN QUESTION — what 0.1.3 should contain.** 0.1.3 was version-bumped, built
-  and pushed to GitHub, but the PyPI upload is still pending a token, so nothing
-  has been distributed and the version number is not yet immutable. The
-  unheaded-introduction fix (entry above) landed afterwards. Either fold it into
-  0.1.3 and REBUILD `dist/` before uploading, or leave 0.1.3 as built and cut
-  0.1.4. Uploading the existing `dist/target_mcp-0.1.3*` artifacts as-is would
-  publish a 0.1.3 that lacks the introduction fix. User's call; do not upload
-  the stale artifacts by accident.
+- **RESOLVED (2026-08-22) — 0.1.3 is abandoned; the release is 0.2.0.** The open
+  question below was decided by the user after the facts were checked rather
+  than inherited:
+  - **0.1.3 was never published.** PyPI carries only 0.1.0, 0.1.1 and 0.1.2, and
+    the repo has NO git tags, so nothing immutable referenced the number and it
+    was free to reuse. It is being retired anyway, so that "0.1.3" means exactly
+    one thing: a release that never shipped.
+  - **0.2.0, not 0.1.4**, because `c1665b3` adds `section_hints` — a new public
+    parameter on the `parse_manuscript` tool. That is a feature, and burying a
+    public API addition in a patch bump misdescribes it. The addition is
+    backward-compatible; the bump signals it, it does not warn of a break.
+  - **Six commits post-dated the 0.1.3 build**, not the five previously recorded
+    here. `4e10b21` (methods-heading variants) was already IN 0.1.3 — merged at
+    10:29, version-bumped at 10:31 — and `c2ebf64` (stranded leading capital)
+    had been omitted from the list. The unreleased code is `28f24a8`, `c2ebf64`,
+    `fde5e3e`, `24b3f07`, `c1665b3`, plus docs-only `fc689d8`.
+  - **The stale-artifact warning was correct and is now moot.** The built
+    `dist/target_mcp-0.1.3*` wheel was verified to contain NONE of the above:
+    zero occurrences of `section_hints`, `_split_unheaded_introduction`,
+    `_repair_split_letters` or `_LONG_ABSTRACT`. Those artifacts have been
+    removed rather than left next to the new ones, so there is nothing stale to
+    upload by accident.
+  - **Known-open at release time, deliberately not held for:** the glyph-split
+    repair gap (`_space_starved` catches only MISSING spaces, not spaces
+    inserted inside words) and CID-0/NUL normalisation. Both are recorded in the
+    batch's FINDINGS.md. Shipping the five verified commits was preferred over
+    rushing a detector whose naive form false-positives on ordinary English.
 
 ---
 

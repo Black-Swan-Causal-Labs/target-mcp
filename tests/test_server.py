@@ -308,3 +308,37 @@ def test_citation_flows_from_parse_to_every_render():
     res2 = _call("submit_scaffold_verdicts",
                  {"text_sha256": parsed2["text_sha256"], "items": items2})
     assert "Manuscript assessed:</span> cite-2" in res2["report"]["html"]
+
+
+def test_mcp_dependency_keeps_its_upper_bound():
+    """The `mcp` pin must stay bounded below 2.0 while server.py imports FastMCP.
+
+    mcp 2.0 removed `mcp.server.fastmcp`, which server.py imports at module
+    scope, so an unbounded requirement resolves to 2.x and the package fails to
+    import on a fresh install -- which is exactly what happened to the published
+    0.1.2. No ordinary test can catch that: this suite runs against whatever is
+    already in the dev venv, not against what a user would resolve. So assert
+    the constraint itself.
+
+    If you are here because you ported the server to the mcp 2.x API, update
+    this test along with the bound -- do not simply delete it.
+    """
+    import pathlib
+    import re
+
+    pyproject = pathlib.Path(__file__).resolve().parent.parent / "pyproject.toml"
+    text = pyproject.read_text()
+    match = re.search(r'"(mcp\[cli\][^"]*)"', text)
+    assert match, "the mcp dependency vanished from pyproject.toml"
+    constraint = match.group(1)
+    assert "<2" in constraint, (
+        f"mcp constraint {constraint!r} has no upper bound; mcp 2.0 removed "
+        "mcp.server.fastmcp and a fresh install would fail to import"
+    )
+
+    # And confirm the import the bound exists to protect is still the one used.
+    server_src = (pyproject.parent / "target_mcp" / "server.py").read_text()
+    assert "from mcp.server.fastmcp import FastMCP" in server_src, (
+        "server.py no longer imports FastMCP from mcp.server.fastmcp -- if the "
+        "port to mcp 2.x has happened, revisit the upper bound above"
+    )
