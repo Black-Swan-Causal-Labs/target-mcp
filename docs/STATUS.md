@@ -47,7 +47,7 @@ All layers work and are exercised: spec → ingestion (supplement-aware) →
 retrieval (Europe PMC) → assessment (scaffold + judge) → rendering (completed
 checklist form, Markdown + HTML + .docx, each carrying the assessed paper's full
 APA citation) → corpus aggregation (single + **concurrent batch runner**), plus
-a validation harness. **46 tests pass** (`.venv/bin/python -m pytest tests/ -q`).
+a validation harness. **58 tests pass** (`.venv/bin/python -m pytest tests/ -q`).
 
 > **The critical floor was removed (2026-07-19).** It was a BSCL pass/fail
 > overlay over six leaves — not part of published TARGET, and a source of
@@ -129,7 +129,7 @@ serial. NOT an MCP tool (a multi-hour call would blow the client timeout).
 ```bash
 pip install target-mcp                         # published — or from source below
 python3 -m venv .venv && .venv/bin/pip install -e .
-.venv/bin/python -m pytest tests/ -q          # 46 tests
+.venv/bin/python -m pytest tests/ -q          # 58 tests
 .venv/bin/target-mcp                           # stdio MCP server
 .venv/bin/target-mcp-corpus ids.txt -o out/   # headless batch (judge mode)
 ```
