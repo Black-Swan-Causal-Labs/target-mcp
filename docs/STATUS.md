@@ -5,7 +5,13 @@ Snapshot for picking the project back up cold. Last updated 2026-08-22.
 ## 🚀 LAUNCHED (2026-07-20) — public on all three surfaces
 
 - **GitHub:** https://github.com/Black-Swan-Causal-Labs/target-mcp (public, Apache-2.0)
-- **PyPI:** `target-mcp` — `pip install target-mcp` (current **0.1.3**, 2026-08-22)
+- **PyPI:** `target-mcp` — latest PUBLISHED is **0.1.2** (2026-07-21). Note that
+  0.1.3 was bumped and built but never uploaded, and has been retired; **0.2.0**
+  is built and committed, awaiting the PyPI token.
+  ⚠️ **`pip install target-mcp` is currently BROKEN for new users** — 0.1.2's
+  unbounded `mcp[cli]>=1.0` resolves to mcp 2.0, which removed
+  `mcp.server.fastmcp`, so the package fails to import. Verified in a clean venv
+  2026-08-22. Publishing 0.2.0 is what repairs it.
 - **MCP registry:** `com.blackswancausallabs/target-mcp` (title "TARGET Checklist MCP"),
   published under the BSCL **DNS-verified** namespace (same as `dagstudio-mcp`).
 
@@ -186,11 +192,22 @@ parameter, which `run_judge` omits.
 
 ## Watch-outs
 
-- **0.1.3 (2026-08-22) carried out two fixes that had been sitting unreleased:**
-  the word-boundary repair for glyph-positioned PDFs (`INGEST_VERSION` 0.3.0,
-  2026-08-18) and the "Participants and Methods" heading variants (2026-08-22).
-  Both are in DECISIONS.md. `INGEST_VERSION` stays 0.3.0 — the heading change
-  alters the section map but not extracted text or hashes.
+- **Never upload a built artifact without installing it into a clean venv
+  first.** The dev `.venv` pins mcp 1.28.1, so all 57 tests passed while
+  `pip install target-mcp` was broken in the wild. A clean-venv install plus an
+  actual stdio round-trip (initialize + tools/list) is the check that would have
+  caught it; `tests/test_server.py` now also asserts the `mcp<2` bound stays.
+- **0.2.0 (2026-08-22) ships everything that had been sitting unreleased:**
+  unheaded-introduction recovery, stranded leading capitals, drop-cap
+  recognition, the long-abstract warning, and `section_hints` (a new public
+  parameter on `parse_manuscript` — which is why it is 0.2.0 and not 0.1.4).
+  0.1.3's built artifacts contained none of these and were deleted.
+  `INGEST_VERSION` stays 0.3.0 — the heading and split changes alter the section
+  map but not extracted text or hashes.
+- **Known-open in 0.2.0, deliberately not held for:** the glyph-split repair gap
+  (`_space_starved` catches only MISSING spaces, not spaces inserted inside
+  words — one batch paper shipped with 64 of 85 evidence quotes degraded) and
+  CID-0/NUL normalisation. Both in the batch's FINDINGS.md.
   A *running* MCP server holds the old module: reconnect the client for any
   ingestion fix to take effect in-session, and `pip install -U target-mcp` for
   published-package users.
