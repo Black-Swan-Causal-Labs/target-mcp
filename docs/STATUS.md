@@ -5,15 +5,20 @@ Snapshot for picking the project back up cold. Last updated 2026-08-22.
 ## 🚀 LAUNCHED (2026-07-20) — public on all three surfaces
 
 - **GitHub:** https://github.com/Black-Swan-Causal-Labs/target-mcp (public, Apache-2.0)
-- **PyPI:** `target-mcp` — latest PUBLISHED is **0.1.2** (2026-07-21). Note that
-  0.1.3 was bumped and built but never uploaded, and has been retired; **0.2.0**
-  is built and committed, awaiting the PyPI token.
-  ⚠️ **`pip install target-mcp` is currently BROKEN for new users** — 0.1.2's
-  unbounded `mcp[cli]>=1.0` resolves to mcp 2.0, which removed
-  `mcp.server.fastmcp`, so the package fails to import. Verified in a clean venv
-  2026-08-22. Publishing 0.2.0 is what repairs it.
+- **PyPI:** `target-mcp` — **0.2.0** published 2026-08-22, and it is the release
+  that REPAIRED `pip install target-mcp`. 0.1.2 had an unbounded
+  `mcp[cli]>=1.0` that resolved to mcp 2.0, which removed `mcp.server.fastmcp`,
+  so fresh installs failed to import; 0.2.0 bounds it `<2`. 0.1.3 was bumped and
+  built but never uploaded, and is retired — the number is skipped.
+  Verified after publishing, in a clean venv: resolves 0.2.0 + mcp 1.29.0,
+  imports, and over stdio initializes and lists all 11 tools with `section_hints`
+  in the `parse_manuscript` schema. (Immediately after upload the JSON API still
+  served 0.1.2 from CDN cache while the simple index already had 0.2.0 — pip
+  needs `--no-cache-dir` to see a just-published version. Not an error.)
 - **MCP registry:** `com.blackswancausallabs/target-mcp` (title "TARGET Checklist MCP"),
   published under the BSCL **DNS-verified** namespace (same as `dagstudio-mcp`).
+  **0.2.0 is live and `isLatest: true`** as of 2026-08-23, pointing at pypi
+  `target-mcp` 0.2.0.
 
 Publish auth = DNS, not GitHub: key at `~/.config/mcp-publisher/bscl-mcp-dns-key.pem`
 (ECDSA P-384 PKCS#8 PEM). `mcp-publisher login dns` wants the raw scalar as **hex**
