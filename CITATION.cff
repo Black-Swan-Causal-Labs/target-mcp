@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: >-
+  Please cite this software if you use it in your research. When describing
+  the TARGET reporting guideline, also cite the TARGET Statement by Cashin
+  et al. (2025), https://doi.org/10.1001/jama.2025.13350.
+type: software
+title: "TARGET Checklist MCP Server"
+authors:
+  - family-names: "Diaz-Decaro"
+    given-names: "John"
+    affiliation: "Black Swan Causal Labs"
+    orcid: "https://orcid.org/0000-0001-6487-2113"
+version: "0.2.0"
+license: Apache-2.0
+repository-code: "https://github.com/Black-Swan-Causal-Labs/target-mcp"
+abstract: >-
+  The TARGET Checklist MCP Server helps researchers assess how completely
+  observational studies report their emulation of a target trial. It maps
+  the 21 items of the TARGET reporting guideline to 39 subitems and links
+  each assessment to supporting evidence from the study report. Researchers
+  can review the results item by item through the Model Context Protocol (MCP).
+keywords:
+  - target trial emulation
+  - TARGET reporting guideline
+  - reporting completeness
+  - observational studies
+  - real-world evidence
+  - Model Context Protocol
