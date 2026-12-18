@@ -2,6 +2,8 @@
 
 <!-- mcp-name: com.blackswancausallabs/target-mcp -->
 
+[![DOI: 10.5281/zenodo.25368169](https://zenodo.org/badge/DOI/10.5281/zenodo.25368169.svg)](https://doi.org/10.5281/zenodo.25368169)
+
 An MCP server that operationalizes the **TARGET** reporting guideline
 (TrAnsparent ReportinG of observational studies Emulating a Target trial;
 Cashin et al., JAMA/BMJ, September 2025) as a deterministic, provenanced
